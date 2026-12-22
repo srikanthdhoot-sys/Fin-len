@@ -1,0 +1,415 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function hasMetaAfter(userId) {
+      return existsAfter(/databases/$(database)/documents/users/$(userId)/meta/main);
+    }
+
+    function isValidOptionalStr(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidStaffList(data) {
+      return data.staffList is list
+        && data.staffList.size() <= 50
+        && (data.staffList.size() == 0 || (data.staffList[0] is string && data.staffList[0].size() <= 80));
+    }
+
+    function isValidMeta(data, userId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.schema is int
+        && data.schema == 1
+        && data.autoBackup is bool
+        && data.reminderTemplate is string && data.reminderTemplate.size() <= 2000
+        && data.nextLoanNo is int && data.nextLoanNo >= 1 && data.nextLoanNo <= 10000000
+        && data.nextReceiptNo is int && data.nextReceiptNo >= 1 && data.nextReceiptNo <= 10000000
+        && isValidStaffList(data)
+        && isValidOptionalStr(data, 'pinHash', 128)
+        && data.backupReminderDays is int && data.backupReminderDays >= 1 && data.backupReminderDays <= 365
+        && data.loansCount is int && data.loansCount >= 0 && data.loansCount <= 100000
+        && data.customersCount is int && data.customersCount >= 0 && data.customersCount <= 100000
+        && data.entriesCount is int && data.entriesCount >= 0 && data.entriesCount <= 500000
+        && data.ledgerUpdatedAt is string && data.ledgerUpdatedAt.size() <= 64
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFirm(data, userId, firmId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.id is string && data.id == firmId && data.id.size() <= 32
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.upiId is string && data.upiId.size() <= 120
+        && data.bankDetails is string && data.bankDetails.size() <= 300
+        && data.phone is string && data.phone.size() <= 32
+        && data.address is string && data.address.size() <= 400
+        && data.reminderLang in ['en', 'hi', 'custom']
+        && isValidOptionalStr(data, 'reminderTemplate', 2000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCustomer(data, userId, customerId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.id is string && data.id == customerId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 160
+        && data.phone is string && data.phone.size() <= 32
+        && data.idType in ['Aadhaar', 'PAN']
+        && data.idLast4 is string && data.idLast4.size() <= 4
+        && data.address is string && data.address.size() <= 500
+        && data.guarantorName is string && data.guarantorName.size() <= 160
+        && data.guarantorPhone is string && data.guarantorPhone.size() <= 32
+        && data.guarantorAddress is string && data.guarantorAddress.size() <= 500
+        && data.documentNotes is string && data.documentNotes.size() <= 1000
+        && data.recordCreatedAt is string && data.recordCreatedAt.size() <= 64
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVehicle(v) {
+      return v is map
+        && v.keys().hasAll(['makeModel', 'rcNumber', 'chassisNumber', 'engineNumber', 'dealerName', 'hypothecation'])
+        && v.keys().hasOnly([
+          'makeModel', 'rcNumber', 'chassisNumber', 'engineNumber', 'dealerName', 'hypothecation',
+          'insuranceExpiry', 'permitExpiry', 'fitnessExpiry', 'form35Issued', 'form35Date',
+          'rcReceived', 'nokVerified'
+        ])
+        && v.makeModel is string && v.makeModel.size() <= 160
+        && v.rcNumber is string && v.rcNumber.size() <= 40
+        && v.chassisNumber is string && v.chassisNumber.size() <= 60
+        && v.engineNumber is string && v.engineNumber.size() <= 60
+        && v.dealerName is string && v.dealerName.size() <= 160
+        && v.hypothecation in ['pending', 'marked', 'released']
+        && isValidOptionalStr(v, 'insuranceExpiry', 16)
+        && isValidOptionalStr(v, 'permitExpiry', 16)
+        && isValidOptionalStr(v, 'fitnessExpiry', 16)
+        && (!('form35Issued' in v) || v.form35Issued is bool)
+        && isValidOptionalStr(v, 'form35Date', 16)
+        && (!('rcReceived' in v) || v.rcReceived is bool)
+        && (!('nokVerified' in v) || v.nokVerified is bool);
+    }
+
+    function isValidLoan(data, userId, loanId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.id is string && data.id == loanId
+        && data.loanNo is string && data.loanNo.size() >= 1 && data.loanNo.size() <= 40
+        && isValidId(data.firmId) && data.firmId.size() <= 32
+        && isValidId(data.customerId)
+        && isValidVehicle(data.vehicle)
+        && data.vehiclePrice is number && data.vehiclePrice >= 0 && data.vehiclePrice <= 100000000
+        && data.downPayment is number && data.downPayment >= 0 && data.downPayment <= 100000000
+        && data.processingFeePct is number && data.processingFeePct >= 0 && data.processingFeePct <= 100
+        && data.rate is number && data.rate >= 0 && data.rate <= 200
+        && data.tenureMonths is int && data.tenureMonths >= 1 && data.tenureMonths <= 600
+        && data.method in ['simple', 'flat', 'reducing']
+        && data.sanctionDate is string && data.sanctionDate.size() <= 16
+        && data.firstEmiDate is string && data.firstEmiDate.size() <= 16
+        && data.graceDays is int && data.graceDays >= 0 && data.graceDays <= 365
+        && data.lateFeeType in ['none', 'flat', 'perDay', 'percent']
+        && data.lateFeeValue is number && data.lateFeeValue >= 0 && data.lateFeeValue <= 1000000
+        && data.bounceCharge is number && data.bounceCharge >= 0 && data.bounceCharge <= 1000000
+        && data.seized is bool
+        && isValidOptionalStr(data, 'seizedOn', 16)
+        && isValidOptionalStr(data, 'lastReminderSentAt', 64)
+        && data.notes is string && data.notes.size() <= 2000
+        && data.recordCreatedAt is string && data.recordCreatedAt.size() <= 64
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEntry(data, userId, entryId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.id is string && data.id == entryId
+        && isValidId(data.loanId)
+        && data.date is string && data.date.size() >= 1 && data.date.size() <= 16
+        && data.type in ['payment', 'charge', 'waiver']
+        && data.amount is number && data.amount > 0 && data.amount <= 100000000
+        && (!('mode' in data) || data.mode in ['Cash', 'UPI', 'Bank Transfer', 'Cheque'])
+        && isValidOptionalStr(data, 'receiptNo', 64)
+        && (!('chargeKind' in data) || data.chargeKind in ['bounce', 'late', 'other'])
+        && isValidOptionalStr(data, 'collectedBy', 120)
+        && data.note is string && data.note.size() <= 1000
+        && data.recordCreatedAt is string && data.recordCreatedAt.size() <= 64
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data, userId, logId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.id is string && data.id == logId
+        && data.at is string && data.at.size() <= 64
+        && data.action is string && data.action.size() >= 1 && data.action.size() <= 120
+        && data.detail is string && data.detail.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow read, write: if false;
+
+      match /meta/main {
+        allow get: if isValidId(userId) && isOwner(userId);
+        allow create: if isValidId(userId)
+          && isOwner(userId)
+          && isVerified()
+          && incoming().keys().hasAll([
+            'ownerId', 'schema', 'autoBackup', 'reminderTemplate', 'nextLoanNo',
+            'nextReceiptNo', 'staffList', 'backupReminderDays', 'loansCount',
+            'customersCount', 'entriesCount', 'ledgerUpdatedAt', 'createdAt', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'ownerId', 'schema', 'autoBackup', 'reminderTemplate', 'nextLoanNo',
+            'nextReceiptNo', 'staffList', 'pinHash', 'backupReminderDays', 'loansCount',
+            'customersCount', 'entriesCount', 'ledgerUpdatedAt', 'createdAt', 'updatedAt'
+          ])
+          && isValidMeta(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isOwner(userId)
+          && isVerified()
+          && isValidMeta(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'autoBackup', 'reminderTemplate', 'nextLoanNo', 'nextReceiptNo',
+            'staffList', 'pinHash', 'backupReminderDays', 'loansCount',
+            'customersCount', 'entriesCount', 'ledgerUpdatedAt', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isOwner(userId) && isVerified();
+      }
+
+      match /firms/{firmId} {
+        allow get: if isValidId(userId) && isValidId(firmId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(firmId)
+          && isOwner(userId)
+          && isVerified()
+          && incoming().keys().hasAll([
+            'ownerId', 'id', 'name', 'upiId', 'bankDetails', 'phone', 'address',
+            'reminderLang', 'createdAt', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'ownerId', 'id', 'name', 'upiId', 'bankDetails', 'phone', 'address',
+            'reminderLang', 'reminderTemplate', 'createdAt', 'updatedAt'
+          ])
+          && isValidFirm(incoming(), userId, firmId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasMetaAfter(userId);
+        allow update: if isValidId(userId)
+          && isValidId(firmId)
+          && isOwner(userId)
+          && isVerified()
+          && isValidFirm(incoming(), userId, firmId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'upiId', 'bankDetails', 'phone', 'address',
+            'reminderLang', 'reminderTemplate', 'updatedAt'
+          ])
+          && hasMetaAfter(userId);
+        allow delete: if isValidId(userId) && isValidId(firmId) && isOwner(userId) && isVerified();
+      }
+
+      match /customers/{customerId} {
+        allow get: if isValidId(userId) && isValidId(customerId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(customerId)
+          && isOwner(userId)
+          && isVerified()
+          && incoming().keys().hasAll([
+            'ownerId', 'id', 'name', 'phone', 'idType', 'idLast4', 'address',
+            'guarantorName', 'guarantorPhone', 'guarantorAddress', 'documentNotes',
+            'recordCreatedAt', 'createdAt', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'ownerId', 'id', 'name', 'phone', 'idType', 'idLast4', 'address',
+            'guarantorName', 'guarantorPhone', 'guarantorAddress', 'documentNotes',
+            'recordCreatedAt', 'createdAt', 'updatedAt'
+          ])
+          && isValidCustomer(incoming(), userId, customerId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasMetaAfter(userId);
+        allow update: if isValidId(userId)
+          && isValidId(customerId)
+          && isOwner(userId)
+          && isVerified()
+          && isValidCustomer(incoming(), userId, customerId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'phone', 'idType', 'idLast4', 'address',
+            'guarantorName', 'guarantorPhone', 'guarantorAddress', 'documentNotes',
+            'recordCreatedAt', 'updatedAt'
+          ])
+          && hasMetaAfter(userId);
+        allow delete: if isValidId(userId) && isValidId(customerId) && isOwner(userId) && isVerified();
+      }
+
+      match /loans/{loanId} {
+        allow get: if isValidId(userId) && isValidId(loanId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(loanId)
+          && isOwner(userId)
+          && isVerified()
+          && incoming().keys().hasAll([
+            'ownerId', 'id', 'loanNo', 'firmId', 'customerId', 'vehicle',
+            'vehiclePrice', 'downPayment', 'processingFeePct', 'rate', 'tenureMonths',
+            'method', 'sanctionDate', 'firstEmiDate', 'graceDays', 'lateFeeType',
+            'lateFeeValue', 'bounceCharge', 'seized', 'notes', 'recordCreatedAt',
+            'createdAt', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'ownerId', 'id', 'loanNo', 'firmId', 'customerId', 'vehicle',
+            'vehiclePrice', 'downPayment', 'processingFeePct', 'rate', 'tenureMonths',
+            'method', 'sanctionDate', 'firstEmiDate', 'graceDays', 'lateFeeType',
+            'lateFeeValue', 'bounceCharge', 'seized', 'seizedOn', 'lastReminderSentAt',
+            'notes', 'recordCreatedAt', 'createdAt', 'updatedAt'
+          ])
+          && isValidLoan(incoming(), userId, loanId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasMetaAfter(userId);
+        allow update: if isValidId(userId)
+          && isValidId(loanId)
+          && isOwner(userId)
+          && isVerified()
+          && isValidLoan(incoming(), userId, loanId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'loanNo', 'firmId', 'customerId', 'vehicle',
+            'vehiclePrice', 'downPayment', 'processingFeePct', 'rate', 'tenureMonths',
+            'method', 'sanctionDate', 'firstEmiDate', 'graceDays', 'lateFeeType',
+            'lateFeeValue', 'bounceCharge', 'seized', 'seizedOn', 'lastReminderSentAt',
+            'notes', 'recordCreatedAt', 'updatedAt'
+          ])
+          && hasMetaAfter(userId);
+        allow delete: if isValidId(userId) && isValidId(loanId) && isOwner(userId) && isVerified();
+      }
+
+      match /entries/{entryId} {
+        allow get: if isValidId(userId) && isValidId(entryId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(entryId)
+          && isOwner(userId)
+          && isVerified()
+          && incoming().keys().hasAll([
+            'ownerId', 'id', 'loanId', 'date', 'type', 'amount', 'note',
+            'recordCreatedAt', 'createdAt', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'ownerId', 'id', 'loanId', 'date', 'type', 'amount', 'mode',
+            'receiptNo', 'chargeKind', 'collectedBy', 'note', 'recordCreatedAt',
+            'createdAt', 'updatedAt'
+          ])
+          && isValidEntry(incoming(), userId, entryId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasMetaAfter(userId);
+        allow update: if isValidId(userId)
+          && isValidId(entryId)
+          && isOwner(userId)
+          && isVerified()
+          && isValidEntry(incoming(), userId, entryId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'loanId', 'date', 'type', 'amount', 'mode', 'receiptNo',
+            'chargeKind', 'collectedBy', 'note', 'recordCreatedAt', 'updatedAt'
+          ])
+          && hasMetaAfter(userId);
+        allow delete: if isValidId(userId) && isValidId(entryId) && isOwner(userId) && isVerified();
+      }
+
+      match /auditLog/{logId} {
+        allow get: if isValidId(userId) && isValidId(logId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(logId)
+          && isOwner(userId)
+          && isVerified()
+          && incoming().keys().hasAll([
+            'ownerId', 'id', 'at', 'action', 'detail', 'createdAt', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'ownerId', 'id', 'at', 'action', 'detail', 'createdAt', 'updatedAt'
+          ])
+          && isValidAuditLog(incoming(), userId, logId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasMetaAfter(userId);
+        allow update: if isValidId(userId)
+          && isValidId(logId)
+          && isOwner(userId)
+          && isVerified()
+          && isValidAuditLog(incoming(), userId, logId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'at', 'action', 'detail', 'updatedAt'
+          ])
+          && hasMetaAfter(userId);
+        allow delete: if isValidId(userId) && isValidId(logId) && isOwner(userId) && isVerified();
+      }
+    }
+  }
+}

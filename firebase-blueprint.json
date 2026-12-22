@@ -1,0 +1,515 @@
+{
+  "entities": {
+    "LedgerMetaDoc": {
+      "title": "LedgerMetaDoc",
+      "description": "Cloud backup metadata and ledger settings owned by a single authenticated user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Authenticated user UID owning this backup."
+        },
+        "schema": {
+          "type": "integer",
+          "description": "Backup schema version (1)."
+        },
+        "autoBackup": {
+          "type": "boolean",
+          "description": "Whether local ledger changes automatically sync to Google Cloud."
+        },
+        "reminderTemplate": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "Default English WhatsApp reminder template."
+        },
+        "nextLoanNo": {
+          "type": "integer",
+          "description": "Next sequential loan number."
+        },
+        "nextReceiptNo": {
+          "type": "integer",
+          "description": "Next sequential receipt number."
+        },
+        "staffList": {
+          "type": "array",
+          "description": "Bounded list of up to 50 collection agent / staff names."
+        },
+        "pinHash": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Optional SHA-256 hash of local 4-digit app PIN."
+        },
+        "backupReminderDays": {
+          "type": "integer",
+          "description": "Reminder cadence in days (1-365)."
+        },
+        "loansCount": {
+          "type": "integer",
+          "description": "Count of backed-up real loans."
+        },
+        "customersCount": {
+          "type": "integer",
+          "description": "Count of backed-up real customers."
+        },
+        "entriesCount": {
+          "type": "integer",
+          "description": "Count of backed-up real ledger entries."
+        },
+        "ledgerUpdatedAt": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "ISO timestamp of the latest local ledger edit included in this backup."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when cloud backup was first created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when cloud backup was last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "schema",
+        "autoBackup",
+        "reminderTemplate",
+        "nextLoanNo",
+        "nextReceiptNo",
+        "staffList",
+        "backupReminderDays",
+        "loansCount",
+        "customersCount",
+        "entriesCount",
+        "ledgerUpdatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FirmDoc": {
+      "title": "FirmDoc",
+      "description": "Lending firm profile owned by the user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "upiId": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "bankDetails": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "address": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "reminderLang": {
+          "type": "string",
+          "enum": ["en", "hi", "custom"]
+        },
+        "reminderTemplate": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "id",
+        "name",
+        "upiId",
+        "bankDetails",
+        "phone",
+        "address",
+        "reminderLang",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CustomerDoc": {
+      "title": "CustomerDoc",
+      "description": "Private borrower and guarantor record owned strictly by the authenticated user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "idType": {
+          "type": "string",
+          "enum": ["Aadhaar", "PAN"]
+        },
+        "idLast4": {
+          "type": "string",
+          "maxLength": 4
+        },
+        "address": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "guarantorName": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "guarantorPhone": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "guarantorAddress": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "documentNotes": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "recordCreatedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "id",
+        "name",
+        "phone",
+        "idType",
+        "idLast4",
+        "address",
+        "guarantorName",
+        "guarantorPhone",
+        "guarantorAddress",
+        "documentNotes",
+        "recordCreatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LoanDoc": {
+      "title": "LoanDoc",
+      "description": "Private vehicle loan record owned strictly by the authenticated user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "loanNo": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "firmId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "customerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "vehicle": {
+          "type": "object",
+          "description": "Vehicle registration, compliance expiry dates, and Form 35 checklist."
+        },
+        "vehiclePrice": { "type": "number" },
+        "downPayment": { "type": "number" },
+        "processingFeePct": { "type": "number" },
+        "rate": { "type": "number" },
+        "tenureMonths": { "type": "integer" },
+        "method": {
+          "type": "string",
+          "enum": ["simple", "flat", "reducing"]
+        },
+        "sanctionDate": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "firstEmiDate": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "graceDays": { "type": "integer" },
+        "lateFeeType": {
+          "type": "string",
+          "enum": ["none", "flat", "perDay", "percent"]
+        },
+        "lateFeeValue": { "type": "number" },
+        "bounceCharge": { "type": "number" },
+        "seized": { "type": "boolean" },
+        "seizedOn": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "lastReminderSentAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "recordCreatedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "id",
+        "loanNo",
+        "firmId",
+        "customerId",
+        "vehicle",
+        "vehiclePrice",
+        "downPayment",
+        "processingFeePct",
+        "rate",
+        "tenureMonths",
+        "method",
+        "sanctionDate",
+        "firstEmiDate",
+        "graceDays",
+        "lateFeeType",
+        "lateFeeValue",
+        "bounceCharge",
+        "seized",
+        "notes",
+        "recordCreatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "EntryDoc": {
+      "title": "EntryDoc",
+      "description": "Private payment, charge, or waiver ledger entry owned strictly by the authenticated user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "loanId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16
+        },
+        "type": {
+          "type": "string",
+          "enum": ["payment", "charge", "waiver"]
+        },
+        "amount": { "type": "number" },
+        "mode": {
+          "type": "string",
+          "enum": ["Cash", "UPI", "Bank Transfer", "Cheque"]
+        },
+        "receiptNo": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "chargeKind": {
+          "type": "string",
+          "enum": ["bounce", "late", "other"]
+        },
+        "collectedBy": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "recordCreatedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "id",
+        "loanId",
+        "date",
+        "type",
+        "amount",
+        "note",
+        "recordCreatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AuditLogDoc": {
+      "title": "AuditLogDoc",
+      "description": "Private audit log item owned strictly by the authenticated user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "at": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "action": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "detail": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "id",
+        "at",
+        "action",
+        "detail",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/meta/main": {
+      "schema": { "$ref": "#/entities/LedgerMetaDoc" },
+      "description": "Master cloud backup metadata and settings doc for a user."
+    },
+    "/users/{userId}/firms/{firmId}": {
+      "schema": { "$ref": "#/entities/FirmDoc" },
+      "description": "User's lending firm configurations."
+    },
+    "/users/{userId}/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/CustomerDoc" },
+      "description": "User's private customer and guarantor records."
+    },
+    "/users/{userId}/loans/{loanId}": {
+      "schema": { "$ref": "#/entities/LoanDoc" },
+      "description": "User's private vehicle loan records."
+    },
+    "/users/{userId}/entries/{entryId}": {
+      "schema": { "$ref": "#/entities/EntryDoc" },
+      "description": "User's private payment, charge, and waiver ledger entries."
+    },
+    "/users/{userId}/auditLog/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLogDoc" },
+      "description": "User's private activity log entries."
+    }
+  }
+}

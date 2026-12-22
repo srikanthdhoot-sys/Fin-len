@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#121212"/>
+  <rect x="76" y="132" width="360" height="248" rx="44" fill="#FFC61A"/>
+  <text x="256" y="308" font-family="Plus Jakarta Sans, Arial, Helvetica, sans-serif" font-weight="800" font-size="168" letter-spacing="-4" text-anchor="middle" fill="#121212">AL</text>
+</svg>
